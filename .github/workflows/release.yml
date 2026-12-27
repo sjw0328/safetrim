@@ -1,0 +1,27 @@
+# Publishing a GitHub Release uploads to PyPI (trusted publishing, environment "pypi").
+name: release
+on:
+  release:
+    types: [published]
+permissions:
+  contents: read
+jobs:
+  pypi:
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: The tag must be the version
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: test "$TAG" = "$(python -c 'import sys; sys.path.insert(0, "src"); import safetrim; print(safetrim.__version__)')"
+      - run: python -m pip install build ".[test]"
+      - run: python -m pytest -q
+      - run: python -m build
+      - uses: pypa/gh-action-pypi-publish@release/v1

@@ -1,0 +1,90 @@
+# safetrim
+
+[English](README.md)
+
+**파이썬 앱 용량을 줄이는 도구입니다. 쓰지 않는 파일을 빼고, 앱을 실제로 실행해 보고, 필요했던 파일은 되돌려 놓습니다.**
+
+PyInstaller `--onedir` 폴더, 가상환경, 패키지 폴더(AWS Lambda, `pip install --target`)에 쓸 수 있습니다. 다른 패키지에 의존하지 않습니다.
+
+```
+pip install safetrim
+safetrim trim dist\MyApp -o dist\MyApp-slim
+```
+
+창으로 쓰려면 이렇게 엽니다. exe를 고르고 버튼을 누르면 됩니다.
+
+```
+safetrim gui
+```
+
+![safetrim 창](https://raw.githubusercontent.com/sjw0328/safetrim/main/docs/window-ko.png)
+
+원본 폴더는 수정하지 않습니다. 뺀 파일은 결과 폴더 옆 `MyApp-slim.removed`에 남아 있어서 되돌릴 수 있습니다.
+
+## 측정 결과
+
+| 폴더 | 확인한 동작 | `balanced` | `max` |
+|---|---|---|---|
+| 가상환경: pandas, matplotlib, requests | pandas 스크립트 | 184 → 70 MB | 184 → 64 MB |
+| Lambda 폴더: boto3, requests | S3 호출 | 25.5 → 25.5 MB | 25.5 → 4.7 MB |
+| PyInstaller(Windows): OpenCV, tkinter | 창을 열고 닫기 | 180 → 155 MB | 180 → 143 MB |
+| PyInstaller(Linux): PySide6, OpenCV | 창을 열고 닫기 | 382 → 380 MB | 382 → 333 MB |
+
+2026년 12월에 한 번씩 잰 값이고, Windows 앱은 Wine에서 빌드하고 실행했습니다. 넣은 라이브러리를 대부분 쓰는 앱은 거의 줄지 않습니다.
+
+## 확인 명령(check)
+
+앱이 여전히 되는지 판단할 명령입니다. **확인 명령이 실행하지 않은 기능은 망가져도 알 수 없습니다.** 결과물은 배포 전에 직접 테스트해 주세요.
+
+```
+safetrim trim dist\MyApp -o dist\MyApp-slim --check "dist\MyApp\MyApp.exe --selftest"
+safetrim trim .venv -o .venv-slim --check "{python} -m pytest -q" --source src
+```
+
+- `{python}`은 줄인 사본을 쓰는 파이썬, `{dir}`은 사본 폴더입니다.
+- `--check`는 여러 번 쓸 수 있습니다.
+- `--alive 10`: 창이나 서버처럼 계속 켜져 있는 프로그램용입니다. 10초 뒤에도 켜져 있으면 정상으로 봅니다.
+- `--by-hand`: 시작할 때 앱을 켜 줍니다. 직접 쓰는 동안 불러온 라이브러리와 읽은 파일은 남깁니다(Windows처럼 읽은 기록이 남지 않는 곳에서는 데이터 파일을 그대로 둡니다). 창에서는 기본으로 켜져 있습니다.
+- `--same-output`: 출력 내용까지 같아야 합니다.
+
+확인 명령을 믿을 수 없으면 이유를 알려 주고 멈춥니다. 빼기 전부터 실패하거나, 돌릴 때마다 결과가 다르거나, 폴더가 비어 있어도 통과하는 경우입니다.
+
+## 단계(level)
+
+| `--level` | 확인 명령이 쓰지 않았을 때 빼 보는 것 |
+|---|---|
+| `safe` | 테스트, 문서, 헤더, 타입 스텁 |
+| `balanced` (기본) | 위 항목 + 쓰는 것들이 요구하지 않는 패키지, 연결된 곳이 없는 라이브러리 |
+| `max` | 외부 패키지의 쓰지 않은 파일 전부 |
+
+직접 만든 파일, 라이선스 파일, 런타임 DLL은 모든 단계에서 그대로 둡니다. `--source`로 소스 폴더를 알려 주면 코드가 import하는 패키지는 `balanced`에서 남깁니다.
+
+## 되돌리기
+
+```
+safetrim restore dist\MyApp-slim cv2
+safetrim restore dist\MyApp-slim "*"
+```
+
+패키지 이름으로 되돌리면 그 패키지에 필요한 패키지도 같이 돌아옵니다.
+
+## 단일 exe(--onefile)
+
+`--onedir`로 빌드해서 줄인 다음, 아래 명령이 출력하는 내용을 `.spec` 파일의 `a = Analysis(...)` 아래에 붙여 넣고 다시 빌드합니다.
+
+```
+safetrim spec dist\MyApp-slim
+```
+
+## 한계
+
+- 창을 열려면 tkinter가 필요합니다. Windows용 파이썬에는 보통 들어 있습니다.
+- Windows는 파일을 읽은 시각을 기록하지 않는 경우가 많습니다. 이때 exe의 데이터 파일은 확인 명령 결과로만 판단합니다.
+- 같은 라이브러리가 이미 깔린 PC에서는 빠진 것을 모를 수 있습니다. 다른 PC에서도 실행해 보세요.
+- PyInstaller exe 안에 묶인 파이썬 모듈(PYZ)은 줄이지 않습니다. `--exclude-module`을 쓰세요.
+- macOS `.app`은 지원하지 않습니다. 그 밖의 macOS 폴더는 실제 맥에서 테스트하지 못했습니다.
+- 확인 명령은 실제로 프로그램을 실행합니다. 폴더 밖에서 하는 일은 그대로 반영됩니다.
+
+## 라이선스
+
+MIT. 보증 없이 있는 그대로(AS IS) 제공합니다. 자세한 내용은 [LICENSE](LICENSE)를 보세요.
