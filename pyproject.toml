@@ -1,0 +1,52 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "safetrim"
+dynamic = ["version"]
+description = "Make PyInstaller folders, virtual environments and Lambda packages smaller: remove unused files, run the app, put back what broke."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Juwon Seo (서주원, OMEGA SYSTEMS)", email = "seodes105@gmail.com" }]
+requires-python = ">=3.9"
+keywords = ["pyinstaller", "exe size", "reduce size", "virtualenv", "aws lambda", "docker", "tree shaking", "debloat", "packaging"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Operating System :: Microsoft :: Windows",
+  "Operating System :: POSIX :: Linux",
+  "Operating System :: MacOS",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Topic :: Software Development :: Build Tools",
+  "Topic :: System :: Software Distribution",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+
+[project.scripts]
+safetrim = "safetrim.cli:main"
+
+[project.gui-scripts]
+safetrim-gui = "safetrim.gui:main"
+
+[project.urls]
+Homepage = "https://github.com/sjw0328/safetrim"
+Issues = "https://github.com/sjw0328/safetrim/issues"
+Changelog = "https://github.com/sjw0328/safetrim/blob/main/CHANGELOG.md"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.dynamic]
+version = { attr = "safetrim.__version__" }
+
+[tool.setuptools.package-data]
+safetrim = ["py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
