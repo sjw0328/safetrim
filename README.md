@@ -1,8 +1,25 @@
-# safetrim
+<img src="https://raw.githubusercontent.com/sjw0328/safetrim/main/docs/banner.svg" width="100%" alt="safetrim. Smaller packaged Python apps.">
 
-[한국어 문서 (Korean)](README.ko.md)
+<div align="center">
 
 **Make a packaged Python app smaller. safetrim removes files the app does not use, runs the app, and puts back what turned out to be needed.**
+
+By [Juwon Seo (서주원)](https://github.com/sjw0328) · [한국어](https://github.com/sjw0328/safetrim/blob/main/README.ko.md) · [Changelog](https://github.com/sjw0328/safetrim/blob/main/CHANGELOG.md)
+
+[![PyPI](https://img.shields.io/pypi/v/safetrim?style=flat-square&color=111111)](https://pypi.org/project/safetrim/)
+[![Python](https://img.shields.io/pypi/pyversions/safetrim?style=flat-square&color=111111)](https://pypi.org/project/safetrim/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-111111?style=flat-square)](https://github.com/sjw0328/safetrim/blob/main/LICENSE)
+
+</div>
+
+<table>
+<tr>
+<td width="250" align="center"><h3>184 → 70 MB</h3>example venv</td>
+<td width="250" align="center"><h3>0</h3>dependencies</td>
+<td width="250" align="center"><h3>3</h3>trim levels</td>
+<td width="250" align="center"><h3>EN / KO</h3>window (GUI)</td>
+</tr>
+</table>
 
 Works on PyInstaller `--onedir` folders, virtual environments, and folders of installed packages (AWS Lambda, `pip install --target`). No dependencies.
 
@@ -35,12 +52,18 @@ The original folder is not modified. Removed files are kept next to the result a
 
 ## What to expect
 
-| Folder | Check | `balanced` | `max` |
-|---|---|---|---|
-| venv: pandas, matplotlib, requests | a pandas script | 184 → 70 MB | 184 → 64 MB |
-| Lambda folder: boto3, requests | an S3 call | 25.5 → 25.5 MB | 25.5 → 4.7 MB |
-| PyInstaller, Windows: OpenCV, tkinter | open the window, close it | 180 → 155 MB | 180 → 143 MB |
-| PyInstaller, Linux: PySide6, OpenCV | open the window, close it | 382 → 380 MB | 382 → 333 MB |
+<table>
+<tr>
+<th width="250" align="left">Folder</th>
+<th width="250" align="left">Check</th>
+<th width="250" align="left"><code>balanced</code></th>
+<th width="250" align="left"><code>max</code></th>
+</tr>
+<tr><td>venv: pandas, matplotlib, requests</td><td>a pandas script</td><td>184 → 70 MB</td><td>184 → 64 MB</td></tr>
+<tr><td>Lambda folder: boto3, requests</td><td>an S3 call</td><td>25.5 → 25.5 MB</td><td>25.5 → 4.7 MB</td></tr>
+<tr><td>PyInstaller, Windows: OpenCV, tkinter</td><td>open the window, close it</td><td>180 → 155 MB</td><td>180 → 143 MB</td></tr>
+<tr><td>PyInstaller, Linux: PySide6, OpenCV</td><td>open the window, close it</td><td>382 → 380 MB</td><td>382 → 333 MB</td></tr>
+</table>
 
 One run each in December 2026; the Windows app was built and run under Wine. An app that uses most of what it bundles gets little smaller.
 
@@ -48,12 +71,17 @@ One run each in December 2026; the Windows app was built and run under Wine. An 
 
 [ippontech/iroco2#313](https://github.com/ippontech/iroco2/issues/313): an AWS Lambda layer (pyarrow, pandas, numpy, botocore) of about 305 MB, over the 262.1 MB (262,144,000 bytes) unzipped limit. The author of safetrim rebuilt the layer with Python 3.11 and measured:
 
-| Method | Size | Under the limit |
-|---|---|---|
-| Original | 305 MB | no |
-| safetrim, `balanced` | 243.3 MB | yes |
-| safetrim, `--level max` | 189.6 MB | yes |
-| Without safetrim: `--no-compile` and deleting `tests/` | 233.9 MB | yes |
+<table>
+<tr>
+<th width="250" align="left">Method</th>
+<th width="500" align="left">Size</th>
+<th width="250" align="left">Under the limit</th>
+</tr>
+<tr><td>Original</td><td>305 MB</td><td>no</td></tr>
+<tr><td>safetrim, <code>balanced</code></td><td>243.3 MB</td><td>yes</td></tr>
+<tr><td>safetrim, <code>--level max</code></td><td>189.6 MB</td><td>yes</td></tr>
+<tr><td>Without safetrim: <code>--no-compile</code> and deleting <code>tests/</code></td><td>233.9 MB</td><td>yes</td></tr>
+</table>
 
 With each result, the project's `lambda_handler` processed small CSV and Parquet files against a local fake S3/SQS. It was not tested on AWS, and the project has not confirmed or adopted the result (as of December 27, 2026).
 
@@ -77,15 +105,23 @@ safetrim stops with an explanation when a check cannot be relied on: it fails be
 
 ## Levels
 
-| `--level` | Tries to remove, if the checks did not use it |
-|---|---|
-| `safe` | tests, docs, headers, type stubs |
-| `balanced` (default) | also whole packages that nothing you use requires, and shared libraries that nothing left is linked to |
-| `max` | every unused file of third-party packages |
+<table>
+<tr>
+<th width="300" align="left"><code>--level</code></th>
+<th width="700" align="left">Tries to remove, if the checks did not use it</th>
+</tr>
+<tr><td><code>safe</code></td><td>tests, docs, headers, type stubs</td></tr>
+<tr><td><code>balanced</code> (default)</td><td>also whole packages that nothing you use requires, and shared libraries that nothing left is linked to</td></tr>
+<tr><td><code>max</code></td><td>every unused file of third-party packages</td></tr>
+</table>
 
 Your own files, licenses and runtime libraries (`python3*.dll`, `vcruntime*.dll`, ...) are left alone at every level. With `--source`, packages that your code imports stay at `balanced` even if no check uses them. `--keep PATTERN` keeps more, `--also PATTERN` allows more.
 
-## Put something back
+## Guides
+
+<details>
+<summary><b>Put something back</b></summary>
+<br>
 
 ```
 safetrim restore dist/MyApp-slim cv2
@@ -94,7 +130,11 @@ safetrim restore dist/MyApp-slim "*"
 
 A package given by name brings the packages it requires.
 
-## One-file exe
+</details>
+
+<details>
+<summary><b>One-file exe</b></summary>
+<br>
 
 Trim a `--onedir` build, then let the `.spec` file leave the same files out:
 
@@ -104,7 +144,11 @@ safetrim spec dist/MyApp-slim
 
 Paste the printed lines below `a = Analysis(...)` and build again.
 
-## Docker
+</details>
+
+<details>
+<summary><b>Docker</b></summary>
+<br>
 
 ```dockerfile
 RUN pip install safetrim && safetrim trim /venv -o /venv-slim --check "{python} smoke.py" --source /app
@@ -114,7 +158,11 @@ COPY --from=build /venv-slim /venv
 
 Copy it to the path the environment was created at; the scripts in `bin` contain that path.
 
-## Python
+</details>
+
+<details>
+<summary><b>Python</b></summary>
+<br>
 
 ```python
 import safetrim
@@ -126,12 +174,18 @@ print(result.saved, result.packages_removed)
 
 `safetrim trim --json` prints the same data. `safetrim scan FOLDER` shows what takes the space without running anything.
 
-## How it works
+</details>
+
+<details>
+<summary><b>How it works</b></summary>
+<br>
 
 1. Copy the folder and run the checks on the copy twice, noting which files are read (access times, Python audit events, loaded libraries).
 2. Run the checks on an empty folder. They have to fail.
 3. Take away what was not used and run the checks. If one fails, put back what the error names, or split the rest in half and try again.
 4. Run the checks once more on the final state.
+
+</details>
 
 ## Limits
 

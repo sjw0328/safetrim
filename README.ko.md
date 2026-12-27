@@ -1,8 +1,25 @@
-# safetrim
+<img src="https://raw.githubusercontent.com/sjw0328/safetrim/main/docs/banner.svg" width="100%" alt="safetrim. Smaller packaged Python apps.">
 
-[English](README.md)
+<div align="center">
 
 **파이썬 앱 용량을 줄이는 도구입니다. 쓰지 않는 파일을 빼고, 앱을 실제로 실행해 보고, 필요했던 파일은 되돌려 놓습니다.**
+
+만든 사람 [Juwon Seo (서주원)](https://github.com/sjw0328) · [English](https://github.com/sjw0328/safetrim/blob/main/README.md) · [Changelog](https://github.com/sjw0328/safetrim/blob/main/CHANGELOG.md)
+
+[![PyPI](https://img.shields.io/pypi/v/safetrim?style=flat-square&color=111111)](https://pypi.org/project/safetrim/)
+[![Python](https://img.shields.io/pypi/pyversions/safetrim?style=flat-square&color=111111)](https://pypi.org/project/safetrim/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-111111?style=flat-square)](https://github.com/sjw0328/safetrim/blob/main/LICENSE)
+
+</div>
+
+<table>
+<tr>
+<td width="250" align="center"><h3>184 → 70 MB</h3>venv 예시</td>
+<td width="250" align="center"><h3>0개</h3>의존성</td>
+<td width="250" align="center"><h3>3단계</h3>제거 수준</td>
+<td width="250" align="center"><h3>한/영</h3>창(GUI)</td>
+</tr>
+</table>
 
 PyInstaller `--onedir` 폴더, 가상환경, 패키지 폴더(AWS Lambda, `pip install --target`)에 쓸 수 있습니다. 다른 패키지에 의존하지 않습니다.
 
@@ -23,12 +40,18 @@ safetrim gui
 
 ## 측정 결과
 
-| 폴더 | 확인한 동작 | `balanced` | `max` |
-|---|---|---|---|
-| 가상환경: pandas, matplotlib, requests | pandas 스크립트 | 184 → 70 MB | 184 → 64 MB |
-| Lambda 폴더: boto3, requests | S3 호출 | 25.5 → 25.5 MB | 25.5 → 4.7 MB |
-| PyInstaller(Windows): OpenCV, tkinter | 창을 열고 닫기 | 180 → 155 MB | 180 → 143 MB |
-| PyInstaller(Linux): PySide6, OpenCV | 창을 열고 닫기 | 382 → 380 MB | 382 → 333 MB |
+<table>
+<tr>
+<th width="250" align="left">폴더</th>
+<th width="250" align="left">확인한 동작</th>
+<th width="250" align="left"><code>balanced</code></th>
+<th width="250" align="left"><code>max</code></th>
+</tr>
+<tr><td>가상환경: pandas, matplotlib, requests</td><td>pandas 스크립트</td><td>184 → 70 MB</td><td>184 → 64 MB</td></tr>
+<tr><td>Lambda 폴더: boto3, requests</td><td>S3 호출</td><td>25.5 → 25.5 MB</td><td>25.5 → 4.7 MB</td></tr>
+<tr><td>PyInstaller(Windows): OpenCV, tkinter</td><td>창을 열고 닫기</td><td>180 → 155 MB</td><td>180 → 143 MB</td></tr>
+<tr><td>PyInstaller(Linux): PySide6, OpenCV</td><td>창을 열고 닫기</td><td>382 → 380 MB</td><td>382 → 333 MB</td></tr>
+</table>
 
 2026년 12월에 한 번씩 잰 값이고, Windows 앱은 Wine에서 빌드하고 실행했습니다. 넣은 라이브러리를 대부분 쓰는 앱은 거의 줄지 않습니다.
 
@@ -36,12 +59,17 @@ safetrim gui
 
 [ippontech/iroco2#313](https://github.com/ippontech/iroco2/issues/313): AWS Lambda 레이어(pyarrow, pandas, numpy, botocore)가 약 305MB라서 압축 해제 한도 262.1MB(262,144,000바이트)를 넘는다는 제보입니다. safetrim 제작자가 파이썬 3.11로 레이어를 다시 만들어 측정했습니다.
 
-| 방법 | 크기 | 한도 이내 |
-|---|---|---|
-| 원본 | 305MB | 아니요 |
-| safetrim `balanced` | 243.3MB | 예 |
-| safetrim `--level max` | 189.6MB | 예 |
-| safetrim 없이: `--no-compile` + `tests/` 삭제 | 233.9MB | 예 |
+<table>
+<tr>
+<th width="250" align="left">방법</th>
+<th width="500" align="left">크기</th>
+<th width="250" align="left">한도 이내</th>
+</tr>
+<tr><td>원본</td><td>305MB</td><td>아니요</td></tr>
+<tr><td>safetrim <code>balanced</code></td><td>243.3MB</td><td>예</td></tr>
+<tr><td>safetrim <code>--level max</code></td><td>189.6MB</td><td>예</td></tr>
+<tr><td>safetrim 없이: <code>--no-compile</code> + <code>tests/</code> 삭제</td><td>233.9MB</td><td>예</td></tr>
+</table>
 
 각 결과물로 해당 프로젝트의 `lambda_handler`가 로컬 가짜 S3/SQS에서 작은 CSV·Parquet 파일을 처리하는 것을 확인했습니다. AWS에서는 시험하지 않았고, 해당 프로젝트가 결과를 확인하거나 채택한 것은 아닙니다(2026년 12월 27일 기준).
 
@@ -64,15 +92,23 @@ safetrim trim .venv -o .venv-slim --check "{python} -m pytest -q" --source src
 
 ## 단계(level)
 
-| `--level` | 확인 명령이 쓰지 않았을 때 빼 보는 것 |
-|---|---|
-| `safe` | 테스트, 문서, 헤더, 타입 스텁 |
-| `balanced` (기본) | 위 항목 + 쓰는 것들이 요구하지 않는 패키지, 연결된 곳이 없는 라이브러리 |
-| `max` | 외부 패키지의 쓰지 않은 파일 전부 |
+<table>
+<tr>
+<th width="300" align="left"><code>--level</code></th>
+<th width="700" align="left">확인 명령이 쓰지 않았을 때 빼 보는 것</th>
+</tr>
+<tr><td><code>safe</code></td><td>테스트, 문서, 헤더, 타입 스텁</td></tr>
+<tr><td><code>balanced</code> (기본)</td><td>위 항목 + 쓰는 것들이 요구하지 않는 패키지, 연결된 곳이 없는 라이브러리</td></tr>
+<tr><td><code>max</code></td><td>외부 패키지의 쓰지 않은 파일 전부</td></tr>
+</table>
 
 직접 만든 파일, 라이선스 파일, 런타임 DLL은 모든 단계에서 그대로 둡니다. `--source`로 소스 폴더를 알려 주면 코드가 import하는 패키지는 `balanced`에서 남깁니다.
 
-## 되돌리기
+## 더 보기
+
+<details>
+<summary><b>되돌리기</b></summary>
+<br>
 
 ```
 safetrim restore dist\MyApp-slim cv2
@@ -81,13 +117,19 @@ safetrim restore dist\MyApp-slim "*"
 
 패키지 이름으로 되돌리면 그 패키지에 필요한 패키지도 같이 돌아옵니다.
 
-## 단일 exe(--onefile)
+</details>
+
+<details>
+<summary><b>단일 exe(--onefile)</b></summary>
+<br>
 
 `--onedir`로 빌드해서 줄인 다음, 아래 명령이 출력하는 내용을 `.spec` 파일의 `a = Analysis(...)` 아래에 붙여 넣고 다시 빌드합니다.
 
 ```
 safetrim spec dist\MyApp-slim
 ```
+
+</details>
 
 ## 한계
 
