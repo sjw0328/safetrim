@@ -44,6 +44,19 @@ The original folder is not modified. Removed files are kept next to the result a
 
 One run each in December 2026; the Windows app was built and run under Wine. An app that uses most of what it bundles gets little smaller.
 
+## Tried on a reported problem
+
+[ippontech/iroco2#313](https://github.com/ippontech/iroco2/issues/313): an AWS Lambda layer (pyarrow, pandas, numpy, botocore) of about 305 MB, over the 262.1 MB (262,144,000 bytes) unzipped limit. The author of safetrim rebuilt the layer with Python 3.11 and measured:
+
+| Method | Size | Under the limit |
+|---|---|---|
+| Original | 305 MB | no |
+| safetrim, `balanced` | 243.3 MB | yes |
+| safetrim, `--level max` | 189.6 MB | yes |
+| Without safetrim: `--no-compile` and deleting `tests/` | 233.9 MB | yes |
+
+With each result, the project's `lambda_handler` processed small CSV and Parquet files against a local fake S3/SQS. It was not tested on AWS, and the project has not confirmed or adopted the result (as of December 27, 2026).
+
 ## Checks
 
 A check is a command that has to keep working. **A feature that no check runs can break without being noticed**, so the result is as good as your checks. Test the result the way you test a release.

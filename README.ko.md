@@ -32,6 +32,19 @@ safetrim gui
 
 2026년 12월에 한 번씩 잰 값이고, Windows 앱은 Wine에서 빌드하고 실행했습니다. 넣은 라이브러리를 대부분 쓰는 앱은 거의 줄지 않습니다.
 
+## 실제 제보에 적용해 본 결과
+
+[ippontech/iroco2#313](https://github.com/ippontech/iroco2/issues/313): AWS Lambda 레이어(pyarrow, pandas, numpy, botocore)가 약 305MB라서 압축 해제 한도 262.1MB(262,144,000바이트)를 넘는다는 제보입니다. safetrim 제작자가 파이썬 3.11로 레이어를 다시 만들어 측정했습니다.
+
+| 방법 | 크기 | 한도 이내 |
+|---|---|---|
+| 원본 | 305MB | 아니요 |
+| safetrim `balanced` | 243.3MB | 예 |
+| safetrim `--level max` | 189.6MB | 예 |
+| safetrim 없이: `--no-compile` + `tests/` 삭제 | 233.9MB | 예 |
+
+각 결과물로 해당 프로젝트의 `lambda_handler`가 로컬 가짜 S3/SQS에서 작은 CSV·Parquet 파일을 처리하는 것을 확인했습니다. AWS에서는 시험하지 않았고, 해당 프로젝트가 결과를 확인하거나 채택한 것은 아닙니다(2026년 12월 27일 기준).
+
 ## 확인 명령(check)
 
 앱이 여전히 되는지 판단할 명령입니다. **확인 명령이 실행하지 않은 기능은 망가져도 알 수 없습니다.** 결과물은 배포 전에 직접 테스트해 주세요.
