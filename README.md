@@ -4,7 +4,7 @@
 
 **Make a packaged Python app smaller. safetrim removes files the app does not use, runs the app, and puts back what turned out to be needed.**
 
-By [Juwon Seo (서주원)](https://github.com/sjw0328) · [한국어](https://github.com/sjw0328/safetrim/blob/main/README.ko.md) · [Changelog](https://github.com/sjw0328/safetrim/blob/main/CHANGELOG.md)
+By [Juwon Seo](https://github.com/sjw0328) · [Korean](https://github.com/sjw0328/safetrim/blob/main/README.ko.md) · [Changelog](https://github.com/sjw0328/safetrim/blob/main/CHANGELOG.md)
 
 [![PyPI](https://img.shields.io/pypi/v/safetrim?style=flat-square&color=111111)](https://pypi.org/project/safetrim/)
 [![Python](https://img.shields.io/pypi/pyversions/safetrim?style=flat-square&color=111111)](https://pypi.org/project/safetrim/)
