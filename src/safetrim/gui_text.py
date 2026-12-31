@@ -130,6 +130,8 @@ TEXT: Dict[str, Tuple[str, str]] = {
                             "줄인 결과가 한 번은 됐다가 다시 하니 실패했어요. 확인을 믿을 수 없어서 멈췄어요."),
     "error_unexpected": ("An unexpected error.", "예상하지 못한 오류예요."),
     # notes, by code
+    "note_no-bytecode": ("Python bytecode (__pycache__) was left out, so starting can take longer.",
+                         "파이썬 바이트코드(__pycache__)를 뺐어요. 시작이 느려질 수 있어요."),
     "note_start-only": ("Only the start of the app was checked.", "앱이 켜지는지만 확인했어요."),
     "note_max-runs": ("Stopped searching after {detail} runs.", "{detail}번 실행하고 찾기를 마쳤어요."),
     "note_wrote": ("The app wrote to its folder ({detail}). That was undone.", "앱이 폴더 안에 쓴 파일({detail})은 원래대로 돌려놨어요."),

@@ -104,6 +104,16 @@ safetrim trim .venv -o .venv-slim --check "{python} -m pytest -q" --source src
 
 직접 만든 파일, 라이선스 파일, 런타임 DLL은 모든 단계에서 그대로 둡니다. `--source`로 소스 폴더를 알려 주면 코드가 import하는 패키지는 `balanced`에서 남깁니다.
 
+## 바이트코드 제외와 용량 제한
+
+```
+safetrim trim build\lambda -o build\lambda-slim --check "{python} smoke.py" --no-bytecode --max-size lambda
+```
+
+- `--no-bytecode`: 소스가 함께 있는 `__pycache__` 파일도 뺍니다. 가상환경 하나(pandas, matplotlib, requests)에서 결과가 85.0MB에서 71.9MB로 줄었고, 이 파일을 다시 만들 수 없는 조건에서 pandas 스크립트 실행은 약 0.3초에서 1.2초로 느려졌습니다. AWS Lambda에서는 콜드 스타트가 느려질 수 있습니다.
+- `--max-size 250MB`: 결과가 이보다 크면 종료 코드 3으로 끝나서 CI를 멈추는 데 쓸 수 있습니다. 결과물은 남습니다. `lambda`는 AWS Lambda의 압축 해제 한도(262,144,000바이트)이고, 이 한도는 함수와 레이어를 합친 크기입니다.
+- `safetrim scan 폴더 --max-size 250MB`: 아무것도 실행하지 않고 크기만 확인합니다.
+
 ## 더 보기
 
 <details>

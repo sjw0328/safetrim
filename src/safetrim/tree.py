@@ -65,7 +65,7 @@ class Unit:
     id: str
     files: List[str]
     size: int = 0
-    kind: str = "data"  # "junk" | "native" | "code" | "data"
+    kind: str = "data"  # "junk" | "native" | "code" | "data" | "cache" (bytecode split from its source)
     package: str = ""  # top-level package (or loose file) it belongs to
     third_party: bool = False  # False: may be the user's own file, never a candidate
     protected: str = ""  # why it is always kept, if it is
@@ -166,8 +166,20 @@ def _source_of(rel: str) -> str:
     return f"{folder}/{name}" if folder else name
 
 
-def load_tree(root: Path, *, keep: Sequence[str] = (), also: Sequence[str] = ()) -> Tree:
-    """Read ``root``. ``keep`` / ``also``: patterns that are always kept / may also be removed."""
+def is_spare_bytecode(rel: str, files: Iterable[str]) -> bool:
+    """Bytecode in ``__pycache__`` that Python can do without, because the module's source is in ``files``."""
+    return "__pycache__" in rel.split("/")[:-1] and rel.lower().endswith(".pyc") and _source_of(rel) in files
+
+
+def spare_bytecode(tree: Tree) -> int:
+    """Bytes of ``__pycache__`` files that ``--no-bytecode`` would try to leave out."""
+    kept = {f for u in tree.units if u.protected for f in u.files}
+    return sum(n for f, n in tree.files.items() if f not in kept and is_spare_bytecode(f, tree.files))
+
+
+def load_tree(root: Path, *, keep: Sequence[str] = (), also: Sequence[str] = (), split_bytecode: bool = False) -> Tree:
+    """Read ``root``. ``keep`` / ``also``: patterns that are always kept / may also be removed.
+    ``split_bytecode``: bytecode that has its source next to it becomes a unit of its own."""
     layout = detect_layout(root)
     base = _package_base(root, layout)
     stats = walk_files(root)
@@ -186,6 +198,8 @@ def load_tree(root: Path, *, keep: Sequence[str] = (), also: Sequence[str] = ())
             else:  # a folder, something outside, or broken: leave it alone
                 unit_of[rel] = rel
                 fixed_links.add(rel)
+        elif split_bytecode and is_spare_bytecode(rel, stats):
+            unit_of[rel] = rel
         else:
             unit_of[rel] = _source_of(rel)
     members: Dict[str, List[str]] = {}
@@ -201,6 +215,8 @@ def load_tree(root: Path, *, keep: Sequence[str] = (), also: Sequence[str] = ())
     for uid, files in members.items():
         u = Unit(uid, sorted(files), sum(sizes[f] for f in files))
         u.kind = "junk" if is_junk(uid) else "native" if is_native(uid) else "code" if uid.lower().endswith((".py", ".pyc")) else "data"
+        if split_bytecode and is_spare_bytecode(uid, stats) and uid not in fixed_links:
+            u.kind = "cache"
         if uid.startswith(base):
             u.package = uid[len(base):].split("/", 1)[0]
             if layout in ("pyinstaller", "folder") and (
@@ -218,7 +234,9 @@ def load_tree(root: Path, *, keep: Sequence[str] = (), also: Sequence[str] = ())
         for u in units:
             u.third_party = u.package in packages or u.package == STDLIB
     for u in units:
-        if also and matches(u, also):
+        if u.kind == "cache":
+            u.third_party = True  # also next to the user's own modules: the source stays
+        elif also and matches(u, also):
             u.third_party = True
             u.kind = "junk"
         if keep and matches(u, keep):
@@ -282,9 +300,9 @@ def candidates(tree: Tree, level: str, *, hidden_native: Optional[Set[str]] = No
     linked = _still_linked(tree, used_packages) if level == "balanced" else set()
     out = []
     for u in tree.units:
-        if u.used or u.protected or not u.third_party:
-            continue
-        if u.kind != "junk":
+        if (u.used and u.kind != "cache") or u.protected or not u.third_party:
+            continue  # reading bytecode does not mean it is needed: the source does the same
+        if u.kind not in ("junk", "cache"):
             if level == "safe":
                 continue
             if u.kind == "native" and hidden_native and any(f.rsplit("/", 1)[-1].lower() in hidden_native for f in u.files):
