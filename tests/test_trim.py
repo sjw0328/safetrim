@@ -278,3 +278,63 @@ def test_cli(site, tmp_path, capsys):
 
 def test_version():
     assert safetrim.__version__.count(".") == 2 and sys.version_info >= (3, 9)
+
+
+def compiled(site):
+    """The folder as ``pip install`` leaves it: with bytecode next to the sources."""
+    import compileall
+
+    assert compileall.compile_dir(site, quiet=1)
+    return {f for f in files(site) if f.endswith(".pyc")}
+
+
+@pytest.mark.parametrize("level", ["safe", "balanced", "max"])
+def test_no_bytecode(site, tmp_path, cmd, level):
+    assert compiled(site)
+    plain = files(trim(site, tmp_path / "a", [cmd], level=level).output)
+    r = trim(site, tmp_path / "b", [cmd], level=level, no_bytecode=True)
+    # the same sources stay: reading only the bytecode must still count as using the module
+    assert files(r.output) == {f for f in plain if not f.endswith(".pyc")}
+    assert "alpha/__init__.py" in files(r.output) and "alpha" not in r.packages_removed
+    assert any(n.code == "no-bytecode" for n in r.notes)
+    restore(r.output, ["*"])
+    assert files(r.output) == files(site)
+
+
+def test_bytecode_without_source_stays(site, tmp_path, cmd):
+    import py_compile
+
+    py_compile.compile(str(site / "alpha/lazy.py"), cfile=str(site / "alpha/only.pyc"))
+    compiled(site)
+    (site / "extra.py").unlink()
+    orphan = {f for f in files(site) if f.startswith("__pycache__/extra.")}
+    r = trim(site, tmp_path / "out", [cmd], keep=["beta"], no_bytecode=True)
+    left = files(r.output)
+    assert orphan and orphan <= left and "alpha/only.pyc" in left
+    assert any(f.startswith("beta/__pycache__/") for f in left)  # --keep wins
+
+
+def test_sizes():
+    import argparse
+
+    from safetrim.cli import parse_size
+
+    assert parse_size("lambda") == parse_size("250MB") == parse_size("250 MiB") == 262_144_000
+    assert (parse_size("10"), parse_size("1.5k"), parse_size("1GB")) == (10, 1536, 1024 ** 3)
+    for bad in ("", "MB", "-1", "10 apples", "1TB"):
+        with pytest.raises(argparse.ArgumentTypeError):
+            parse_size(bad)
+
+
+def test_max_size(site, tmp_path, capsys):
+    from safetrim.cli import main
+
+    out = str(tmp_path / "out")
+    run = ["trim", str(site), "-o", out, "-q", "--json", "--check", '{python} -c "import app"']
+    assert main(run + ["--max-size", "1KB"]) == 3
+    said = capsys.readouterr()
+    assert "over the limit" in said.err and Path(out).is_dir()
+    size = json.loads(said.out)["size_after"]
+    assert main(["scan", out, "--max-size", str(size)]) == 0
+    assert main(["scan", out, "--max-size", str(size - 1)]) == 3
+    assert main(["scan", out, "--max-size", "lambda", "--json"]) == 0

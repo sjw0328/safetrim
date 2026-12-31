@@ -17,7 +17,7 @@ from . import runner
 from .errors import CheckError, Note, TargetError
 from .observe import Observer
 from .runner import Check, Outcome
-from .tree import LEVELS, Tree, Unit, candidates, find_imported, human, load_tree, matches, requirements
+from .tree import LEVELS, Tree, Unit, _source_of, candidates, find_imported, human, load_tree, matches, requirements
 from .workspace import Workspace, check_places, remove_tree
 
 Log = Callable[[str], None]
@@ -177,6 +177,10 @@ class _Trimmer:
         used = seen.finish()
         for u in self.tree.units:
             u.used = any(f in used for f in u.files)
+        by_id = self.ws.units
+        for u in self.tree.units:
+            if u.kind == "cache" and u.used and _source_of(u.id) in by_id:
+                by_id[_source_of(u.id)].used = True  # Python read the bytecode in place of the source
         self.changed_by_checks.update(self.ws.reset())
         return seen
 
@@ -284,7 +288,10 @@ class _Trimmer:
             for part in sorted((first, rest), key=lambda p: -sum(unit[g].size for g in p)):
                 try_group(part)
 
-        try_group([u.id for u in sorted(cands, key=lambda u: (u.package, u.id))])
+        caches = {u.id for u in cands if u.kind == "cache"}
+        if caches and self.passes(caches):  # one run settles these, so they do not get in the way of the search
+            accepted = caches
+        try_group([u.id for u in sorted(cands, key=lambda u: (u.package, u.id)) if u.id not in accepted])
         return accepted, needed
 
     def drop_metadata(self, accepted: Set[str]) -> Set[str]:
@@ -294,7 +301,8 @@ class _Trimmer:
         for meta, files in self.tree.dists.items():
             owned = {by_file[f] for f in files if f in by_file}
             own_meta = {u.id for u in self.tree.units if u.id.startswith(meta + "/")}
-            body = {o for o in owned - own_meta if o.startswith(self.tree.base) and not self._is_rest(o)}
+            body = {o for o in owned - own_meta if o.startswith(self.tree.base) and not self._is_rest(o)
+                    and self.ws.units[o].kind != "cache"}
             if not body or not body <= accepted or any(self.ws.units[m].used or self.ws.units[m].protected == "--keep"
                                                        for m in own_meta | owned):
                 continue
@@ -359,6 +367,7 @@ def trim(
     cwd: Union[str, Path, None] = None,
     force: bool = False,
     by_hand: bool = False,
+    no_bytecode: bool = False,
     log: Optional[Log] = None,
     on_event: Optional[Event] = None,
     stop: Optional[Callable[[], bool]] = None,
@@ -368,7 +377,8 @@ def trim(
 
     ``sources`` is your own code outside the folder: packages it imports are kept (not at level ``max``), even
     when no check uses them. ``by_hand`` first starts a frozen app for the user: files used until they close it (or
-    ``hand_done()`` returns true) are kept as well. ``stop()`` returning true ends the work with
+    ``hand_done()`` returns true) are kept as well. ``no_bytecode`` also leaves out ``__pycache__`` files whose source is there (at every
+    level): smaller, but imports are slower wherever Python cannot write them again. ``stop()`` returning true ends the work with
     :class:`~safetrim.Stopped`. ``on_event(name, data)`` reports progress. ``target`` is never changed. Removed files are kept in ``<output>.removed``. Raises
     :class:`~safetrim.SafetrimError` (and leaves nothing behind) if a check cannot be relied on.
     """
@@ -382,7 +392,7 @@ def trim(
     out = Path(os.path.realpath(Path(output).parent)) / Path(os.path.abspath(output)).name
     stash = out.with_name(out.name + ".removed")
     check_places(source, out, stash, force=False if not (out.exists() or stash.exists()) else force)
-    tree = load_tree(source, keep=keep, also=also)
+    tree = load_tree(source, keep=keep, also=also, split_bytecode=no_bytecode)
     todo = [_as_check(c) for c in checks]
     program = find_program(source, tree.layout)
     if by_hand and program is None:
@@ -426,7 +436,7 @@ def trim(
         blind = not seen.access_times and tree.layout in ("pyinstaller", "folder")
         cands = candidates(tree, level, hidden_native=hidden, blind=blind)
         if blind and by_hand:  # what the user's own turn read went unnoticed, and no check will miss it
-            cands = [u for u in cands if u.kind in ("native", "junk")]
+            cands = [u for u in cands if u.kind in ("native", "junk", "cache")]
         unused = sum(u.size for u in cands)
         say(f"trying without {human(unused)} ({len(cands)} items that were not used)")
         event("search", {"size": unused, "items": len(cands), "max_runs": max_runs})
@@ -449,6 +459,10 @@ def trim(
         elif blind:
             notes.append(Note("this drive does not record when files are read, so unused data files were judged by the "
                               "checks alone", "blind"))
+
+        if any(ws.units[i].kind == "cache" for i in accepted):
+            notes.append(Note("Python bytecode (__pycache__) was left out; imports are slower wherever Python cannot "
+                              "write it again, such as a read-only folder", "no-bytecode"))
 
         left = {u.package for u in tree.units if u.id not in accepted and not t._is_rest(u.id)}
         gone = [ws.units[i] for i in sorted(accepted)]

@@ -5,7 +5,7 @@
 >>> result.saved                                              # doctest: +SKIP
 """
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 
 from .core import Result, restore, scan, spec_snippet, trim
 from .errors import CheckError, SafetrimError, Stopped, TargetError

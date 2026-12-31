@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 from typing import Dict, List, Optional
 
@@ -12,7 +13,7 @@ from . import __version__
 from .core import Check, restore, scan, spec_snippet, trim
 from .errors import SafetrimError
 from .runner import split_command
-from .tree import LEVELS, human
+from .tree import LEVELS, human, spare_bytecode
 
 _EPILOG = """\
 examples:
@@ -23,6 +24,27 @@ examples:
 In a check, {python} is the Python that uses the trimmed copy and {dir} is the copy itself.
 A feature that no check runs can break without being noticed.
 """
+
+
+TOO_BIG = 3  # exit code; 1 is an error of safetrim, 2 a wrong command line
+_LIMITS = {"lambda": 262_144_000}  # AWS Lambda: function and layers together, unzipped
+
+
+def parse_size(text: str) -> int:
+    """``250MB`` -> bytes (1 MB = 1024 KB, as in everything safetrim prints)."""
+    if text.strip().lower() in _LIMITS:
+        return _LIMITS[text.strip().lower()]
+    m = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*(?:([kmg])i?)?b?\s*", text, re.I)
+    if not m:
+        raise argparse.ArgumentTypeError(f"{text!r} is not a size (examples: 250MB, 1.5GB, lambda)")
+    return int(float(m.group(1)) * 1024 ** " kmg".index((m.group(2) or " ").lower()))
+
+
+def _verdict(size: int, limit: Optional[int]) -> int:
+    if limit is None or size <= limit:
+        return 0
+    print(f"safetrim: {size:,} bytes is {human(size - limit)} over the limit of {limit:,} bytes", file=sys.stderr)
+    return TOO_BIG
 
 
 def make_parser() -> argparse.ArgumentParser:
@@ -52,6 +74,12 @@ def make_parser() -> argparse.ArgumentParser:
                    help="your own code outside the folder: packages it imports are kept even if no check uses them")
     t.add_argument("--by-hand", action="store_true",
                    help="first start the app for you: what you use until you close it is kept too")
+    t.add_argument("--no-bytecode", action="store_true",
+                   help="also leave out __pycache__ files that have their source: smaller, but slower imports "
+                        "where Python cannot write them again")
+    t.add_argument("--max-size", type=parse_size, metavar="SIZE",
+                   help=f"exit with code {TOO_BIG} if the result is larger, such as 250MB; 'lambda' is the unzipped "
+                        "limit of AWS Lambda. The result is kept")
     t.add_argument("--max-runs", type=int, default=40, metavar="N", help="limit for the search (default 40)")
     t.add_argument("--force", action="store_true", help="replace an earlier result")
     t.add_argument("--json", action="store_true", help="print the result as JSON")
@@ -59,6 +87,8 @@ def make_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("scan", help="show what takes the space, without running anything")
     s.add_argument("target")
+    s.add_argument("--max-size", type=parse_size, metavar="SIZE",
+                   help=f"exit with code {TOO_BIG} if the folder is larger, such as 250MB or 'lambda'")
     s.add_argument("--json", action="store_true")
 
     r = sub.add_parser("restore", help="put removed files back")
@@ -76,9 +106,9 @@ def _trim(a: argparse.Namespace) -> int:
     checks = [Check(split_command(c), a.alive, a.timeout, a.same_output) for c in a.check]
     log = None if a.quiet else (lambda m: print(m, file=sys.stderr, flush=True))
     res = trim(a.target, a.output, checks, level=a.level, keep=a.keep, also=a.also, sources=a.source, max_runs=a.max_runs,
-               force=a.force, by_hand=a.by_hand, log=log)
-    print(json.dumps(res.to_dict(), ensure_ascii=False) if a.json else "\n".join(res.lines()))
-    return 0
+               force=a.force, by_hand=a.by_hand, no_bytecode=a.no_bytecode, log=log)
+    print(json.dumps(res.to_dict(), ensure_ascii=False) if a.json else "\n".join(res.lines()), flush=True)
+    return _verdict(res.size_after, a.max_size)
 
 
 def _scan(a: argparse.Namespace) -> int:
@@ -89,20 +119,24 @@ def _scan(a: argparse.Namespace) -> int:
         kinds[u.kind] = kinds.get(u.kind, 0) + u.size
         packages[u.package or "(environment)"] = packages.get(u.package or "(environment)", 0) + u.size
     ranked = sorted(packages.items(), key=lambda kv: -kv[1])
+    spare = spare_bytecode(tree)
     if a.json:
         print(json.dumps({"layout": tree.layout, "size": tree.size, "files": len(tree.files), "kinds": kinds,
-                          "packages": dict(ranked), "notes": tree.notes}, ensure_ascii=False))
-        return 0
+                          "packages": dict(ranked), "bytecode": spare, "notes": tree.notes}, ensure_ascii=False), flush=True)
+        return _verdict(tree.size, a.max_size)
     names = {"native": "libraries", "code": "Python code", "data": "data", "junk": "tests, docs, headers, stubs"}
     print(f"{human(tree.size)}, {len(tree.files)} files, {tree.layout}")
     for k, n in sorted(kinds.items(), key=lambda kv: -kv[1]):
         print(f"  {human(n):>8}  {names[k]}")
+    if spare:
+        print(f"  {human(spare):>8}  of this is bytecode that has its source (see trim --no-bytecode)")
     print("largest:")
     for name, n in ranked[:15]:
         print(f"  {human(n):>8}  {name}")
     for n in tree.notes:
         print(f"note: {n}")
-    return 0
+    sys.stdout.flush()
+    return _verdict(tree.size, a.max_size)
 
 
 def _restore(a: argparse.Namespace) -> int:

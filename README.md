@@ -117,6 +117,16 @@ safetrim stops with an explanation when a check cannot be relied on: it fails be
 
 Your own files, licenses and runtime libraries (`python3*.dll`, `vcruntime*.dll`, ...) are left alone at every level. With `--source`, packages that your code imports stay at `balanced` even if no check uses them. `--keep PATTERN` keeps more, `--also PATTERN` allows more.
 
+## Bytecode and size limits
+
+```
+safetrim trim build/lambda -o build/lambda-slim --check "{python} smoke.py" --no-bytecode --max-size lambda
+```
+
+- `--no-bytecode` also leaves out `__pycache__` files whose source is there. In one venv (pandas, matplotlib, requests) the result went from 85.0 to 71.9 MB, and a pandas script that could not write the files again took about 1.2 s instead of 0.3 s. On AWS Lambda this can make cold starts slower.
+- `--max-size 250MB` ends with exit code 3 if the result is larger, so a CI job can stop there. The result is kept. `lambda` is the unzipped limit of AWS Lambda (262,144,000 bytes), which counts the function and its layers together.
+- `safetrim scan FOLDER --max-size 250MB` tests the size without running anything.
+
 ## Guides
 
 <details>
