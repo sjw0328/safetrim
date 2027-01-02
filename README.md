@@ -9,6 +9,7 @@ By [Juwon Seo](https://github.com/sjw0328) · [Korean](https://github.com/sjw032
 [![PyPI](https://img.shields.io/pypi/v/safetrim?style=flat-square&color=111111)](https://pypi.org/project/safetrim/)
 [![Python](https://img.shields.io/pypi/pyversions/safetrim?style=flat-square&color=111111)](https://pypi.org/project/safetrim/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-111111?style=flat-square)](https://github.com/sjw0328/safetrim/blob/main/LICENSE)
+[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/sjw0328/safetrim)
 
 </div>
 
